@@ -22,7 +22,7 @@ export async function fetchStellarTransactionOperations(pubKey:string) {
         operationCount: transaction.operation_count,
         successful: transaction.successful,
         ledger: transaction.ledger,
-        memo: transaction.memo,
+        memo: transaction.memo || undefined,
         memoType: transaction.memo_type,
         feeCharged: transaction.fee_charged,
       };

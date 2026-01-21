@@ -1,27 +1,89 @@
-// Example model schema from the Drizzle docs
-// https://orm.drizzle.team/docs/sql-schema-declaration
-
 import { sql } from "drizzle-orm";
-import { index, sqliteTableCreator } from "drizzle-orm/sqlite-core";
+import { sqliteTable, text, integer } from "drizzle-orm/sqlite-core";
+import { index } from "drizzle-orm/sqlite-core";
 
 /**
- * This is an example of how to use the multi-project schema feature of Drizzle ORM. Use the same
- * database instance for multiple projects.
- *
- * @see https://orm.drizzle.team/docs/goodies#multi-project-schema
+ * Simple posts table (keeps compatibility with existing postRouter)
  */
-export const createTable = sqliteTableCreator((name) => `problems_${name}`);
-
-export const posts = createTable(
+export const posts = sqliteTable(
   "post",
-  (d) => ({
-    id: d.integer({ mode: "number" }).primaryKey({ autoIncrement: true }),
-    name: d.text({ length: 256 }),
-    createdAt: d
-      .integer({ mode: "timestamp" })
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    name: text("name"),
+    createdAt: integer("createdAt")
       .default(sql`(unixepoch())`)
       .notNull(),
-    updatedAt: d.integer({ mode: "timestamp" }).$onUpdate(() => new Date()),
-  }),
+    updatedAt: integer("updatedAt").$onUpdate(() =>
+      Math.floor(Date.now() / 1000),
+    ),
+  },
   (t) => [index("name_idx").on(t.name)],
 );
+
+/**
+ * Transactions table
+ * store created_at as epoch seconds (integer) and string fields as text
+ */
+export const transactions = sqliteTable(
+  "transactions",
+  {
+    id: text("id").primaryKey(), // Horizon transaction id/hash
+    hash: text("hash").notNull(),
+    created_at: integer("created_at").notNull(), // unix epoch seconds
+    source_account: text("source_account").notNull(),
+    operation_count: integer("operation_count").notNull(),
+    fee_charged: text("fee_charged").notNull(), // stroops as string
+    successful: integer("successful").notNull(), // 0 or 1
+    ledger: integer("ledger"),
+    memo: text("memo"),
+    memo_type: text("memo_type"),
+    envelope_xdr: text("envelope_xdr"),
+    result_xdr: text("result_xdr"),
+  },
+  (t) => [index("tx_source_idx").on(t.source_account)],
+);
+
+/**
+ * Operations table
+ */
+export const operations = sqliteTable(
+  "operations",
+  {
+    id: text("id").primaryKey(),
+    transaction_id: text("transaction_id").notNull(),
+    type: text("type").notNull(),
+    source_account: text("source_account"),
+    from_account: text("from_account"),
+    to_account: text("to_account"),
+    amount: text("amount"),
+    asset_type: text("asset_type"),
+  },
+  (t) => [index("ops_tx_idx").on(t.transaction_id)],
+);
+
+/* types for convenience */
+export type TransactionRow = {
+  id: string;
+  hash: string;
+  created_at: number;
+  source_account: string;
+  operation_count: number;
+  fee_charged: string;
+  successful: number;
+  ledger?: number | null;
+  memo?: string | null;
+  memo_type?: string | null;
+  envelope_xdr?: string | null;
+  result_xdr?: string | null;
+};
+
+export type OperationRow = {
+  id: string;
+  transaction_id: string;
+  type: string;
+  source_account?: string | null;
+  from_account?: string | null;
+  to_account?: string | null;
+  amount?: string | null;
+  asset_type?: string | null;
+};
